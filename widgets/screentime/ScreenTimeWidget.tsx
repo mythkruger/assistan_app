@@ -9,9 +9,12 @@ import {
 } from "react-native";
 import ScreenTimeModal, { AppUsageItem } from "./ScreenTimeModal";
 
+// 1. ADIM: Güvenli dinamik renk fonksiyonumuzu içeri aktarıyoruz
+import { getRandomCardColor } from "../../constants/Colors";
+
 // Firebase bağlantıları
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
-import { auth, db } from "../../firebaseConfig"; // Projene göre yolunu kontrol et (../firebaseConfig de olabilir)
+import { auth, db } from "../../firebaseConfig";
 
 export default function ScreenTimeWidget() {
   const [modalVisible, setModalVisible] = useState(false);
@@ -20,6 +23,9 @@ export default function ScreenTimeWidget() {
   const [totalTime, setTotalTime] = useState("0 saat 0 dakika");
   const [usageData, setUsageData] = useState<AppUsageItem[]>([]);
   const [topAppIcon, setTopAppIcon] = useState("📱");
+
+  // 2. ADIM: Kart ilk render olduğunda paletten rastgele bir rengi hafızaya alıyoruz
+  const [cardBgColor] = useState<string>(getRandomCardColor());
 
   const getTodayDateString = () => {
     const today = new Date();
@@ -102,11 +108,23 @@ export default function ScreenTimeWidget() {
       <View
         style={[
           styles.card,
-          { justifyContent: "center", alignItems: "center", height: 100 },
+          {
+            justifyContent: "center",
+            alignItems: "center",
+            height: 100,
+            backgroundColor: cardBgColor,
+          },
         ]}
       >
-        <ActivityIndicator size="small" color="#8e24aa" />
-        <Text style={{ marginTop: 8, color: "#666", fontSize: 12 }}>
+        <ActivityIndicator size="small" color="#6a1b9a" />
+        <Text
+          style={{
+            marginTop: 8,
+            color: "#2d3135",
+            fontSize: 12,
+            fontWeight: "500",
+          }}
+        >
           Analizler yükleniyor...
         </Text>
       </View>
@@ -116,7 +134,8 @@ export default function ScreenTimeWidget() {
   return (
     <View>
       <TouchableOpacity
-        style={styles.card}
+        // 3. ADIM: Hafızadaki o tatlı rengimizi inline style olarak bağlıyoruz
+        style={[styles.card, { backgroundColor: cardBgColor }]}
         onPress={() => setModalVisible(true)}
         activeOpacity={0.8}
       >
@@ -157,33 +176,34 @@ export default function ScreenTimeWidget() {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "#fff",
+    // Sabit arka planı ve eski sert çerçeveleri temizledik
     padding: 18,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#e9ecef",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
+    marginTop: 12,
   },
   mainRow: { flexDirection: "row", alignItems: "center", marginBottom: 14 },
   cardEmoji: { fontSize: 36, marginRight: 14 },
   infoColumn: { flex: 1 },
-  cardTitle: { fontSize: 16, fontWeight: "bold", color: "#212529" },
-  cardBody: { fontSize: 14, color: "#495057", marginTop: 2, fontWeight: "600" },
+  cardTitle: { fontSize: 16, fontWeight: "bold", color: "#1c1e21" }, // Kontrast iyileştirildi
+  cardBody: { fontSize: 14, color: "#2d3135", marginTop: 2, fontWeight: "600" },
   trendBadge: {
-    backgroundColor: "#f3e5f5",
+    backgroundColor: "rgba(255, 255, 255, 0.45)", // Yumuşacık buzlu cam efekti
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.2)",
   },
-  trendText: { fontSize: 12, fontWeight: "bold", color: "#8e24aa" },
+  trendText: { fontSize: 12, fontWeight: "bold", color: "#6a1b9a" }, // Pastel üstünde daha belirgin derin mor
   multiProgressContainer: {
     width: "100%",
     height: 8,
-    backgroundColor: "#f1f3f5",
+    backgroundColor: "rgba(255, 255, 255, 0.4)", // Arka plana uyumlu şeffaf kanal
     borderRadius: 4,
     overflow: "hidden",
     flexDirection: "row",

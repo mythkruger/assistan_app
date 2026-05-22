@@ -9,6 +9,9 @@ import {
 } from "react-native";
 import WaterModal from "./WaterModal";
 
+// Güvenli dinamik renk fonksiyonumuzu içeri aktarıyoruz
+import { getRandomCardColor } from "../../constants/Colors";
+
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { auth, db } from "../../firebaseConfig";
 
@@ -17,6 +20,9 @@ export default function WaterWidget() {
   const [currentWater, setCurrentWater] = useState(0);
   const [targetWater, setTargetWater] = useState(2500); // Varsayılan başlangıç hedefi
   const [loading, setLoading] = useState(true);
+
+  // Kart ilk render olduğunda paletten rastgele bir rengi hafızaya alıyoruz
+  const [cardBgColor] = useState<string>(getRandomCardColor());
 
   const getTodayDateString = () => {
     const today = new Date();
@@ -39,7 +45,7 @@ export default function WaterWidget() {
         if (docSnap.exists()) {
           const data = docSnap.data();
           setCurrentWater(data.amount || 0);
-          setTargetWater(data.target || 2500); // Eğer veri tabanında özel bir hedef varsa onu yükler
+          setTargetWater(data.target || 2500);
         } else {
           setCurrentWater(0);
           setTargetWater(2500);
@@ -64,7 +70,6 @@ export default function WaterWidget() {
     }
   };
 
-  // YENİ: KULLANICININ SEÇTİĞİ HEDEFİ BULUTA YAZMA
   const handleUpdateTarget = async (newTarget: number) => {
     try {
       await setDoc(docRef, { target: newTarget }, { merge: true });
@@ -91,10 +96,15 @@ export default function WaterWidget() {
       <View
         style={[
           styles.card,
-          { justifyContent: "center", alignItems: "center", height: 100 },
+          {
+            justifyContent: "center",
+            alignItems: "center",
+            height: 100,
+            backgroundColor: cardBgColor,
+          },
         ]}
       >
-        <ActivityIndicator size="small" color="#339af0" />
+        <ActivityIndicator size="small" color="#1c7ed6" />
       </View>
     );
   }
@@ -102,7 +112,7 @@ export default function WaterWidget() {
   return (
     <View>
       <TouchableOpacity
-        style={styles.card}
+        style={[styles.card, { backgroundColor: cardBgColor }]}
         onPress={() => setModalVisible(true)}
         activeOpacity={0.8}
       >
@@ -114,7 +124,8 @@ export default function WaterWidget() {
               {currentWater} ml /{" "}
               <Text style={styles.targetText}>{targetWater} ml</Text>
             </Text>
-          </View>
+          </View>{" "}
+          {/* DÜZELTİLEN YER: Kapanış etiketi başarıyla yerleştirildi */}
           <View style={styles.percentBadge}>
             <Text style={styles.percentText}>%{percentage}</Text>
           </View>
@@ -132,7 +143,7 @@ export default function WaterWidget() {
         targetAmount={targetWater}
         onAddWater={handleAddWater}
         onResultReset={handleReset}
-        onUpdateTarget={handleUpdateTarget} // Yeni fonksiyonu paslıyoruz
+        onUpdateTarget={handleUpdateTarget}
       />
     </View>
   );
@@ -140,36 +151,40 @@ export default function WaterWidget() {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "#fff",
     padding: 18,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#e9ecef",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
+    marginTop: 12,
   },
   mainRow: { flexDirection: "row", alignItems: "center", marginBottom: 14 },
   cardEmoji: { fontSize: 36, marginRight: 14 },
   infoColumn: { flex: 1 },
-  cardTitle: { fontSize: 16, fontWeight: "bold", color: "#212529" },
-  cardBody: { fontSize: 14, color: "#495057", marginTop: 2, fontWeight: "600" },
-  targetText: { color: "#868e96", fontWeight: "normal" },
+  cardTitle: { fontSize: 16, fontWeight: "bold", color: "#1c1e21" },
+  cardBody: { fontSize: 14, color: "#2d3135", marginTop: 2, fontWeight: "600" },
+  targetText: { color: "#5c636a", fontWeight: "600" },
   percentBadge: {
-    backgroundColor: "#e7f5ff",
+    backgroundColor: "rgba(255, 255, 255, 0.45)",
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.2)",
   },
   percentText: { fontSize: 13, fontWeight: "bold", color: "#1c7ed6" },
   progressContainer: {
     width: "100%",
     height: 8,
-    backgroundColor: "#f1f3f5",
+    backgroundColor: "rgba(255, 255, 255, 0.4)",
     borderRadius: 4,
     overflow: "hidden",
   },
-  progressBar: { height: "100%", backgroundColor: "#339af0", borderRadius: 4 },
+  progressBar: {
+    height: "100%",
+    backgroundColor: "#1c7ed6",
+    borderRadius: 4,
+  },
 });

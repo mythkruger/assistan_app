@@ -1,13 +1,16 @@
 // widgets/finance/ExpenseWidget.tsx
 import React, { useEffect, useState } from "react";
 import {
-    ActivityIndicator,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import ExpenseModal, { ExpenseItem } from "./ExpenseModal";
+
+// 1. ADIM: Dinamik renk fonksiyonunu içeri aktarıyoruz
+import { getRandomCardColor } from "../../constants/Colors";
 
 // Firebase bağlantıları
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
@@ -18,6 +21,9 @@ export default function ExpenseWidget() {
   const [loading, setLoading] = useState(true);
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [monthlyBudget, setMonthlyBudget] = useState(10000); // Varsayılan bütçe
+
+  // 2. ADIM: Kart ilk render olduğunda paletten rastgele bir rengi hafızaya alıyoruz
+  const [cardBgColor] = useState<string>(getRandomCardColor());
 
   const userId = auth.currentUser?.uid || "test_user_123";
 
@@ -116,7 +122,12 @@ export default function ExpenseWidget() {
       <View
         style={[
           styles.card,
-          { justifyContent: "center", alignItems: "center", height: 100 },
+          {
+            justifyContent: "center",
+            alignItems: "center",
+            height: 100,
+            backgroundColor: cardBgColor,
+          },
         ]}
       >
         <ActivityIndicator size="small" color="#f59f00" />
@@ -127,7 +138,8 @@ export default function ExpenseWidget() {
   return (
     <View>
       <TouchableOpacity
-        style={styles.card}
+        // 3. ADIM: Hafızadaki rengimizi (cardBgColor) inline style olarak karta basıyoruz
+        style={[styles.card, { backgroundColor: cardBgColor }]}
         onPress={() => setModalVisible(true)}
         activeOpacity={0.8}
       >
@@ -147,6 +159,7 @@ export default function ExpenseWidget() {
           </View>
         </View>
 
+        {/* Arka plan rengine uyum sağlaması için progress bar zeminini hafif koyulaştırdık */}
         <View style={styles.progressContainer}>
           <View
             style={[
@@ -172,30 +185,28 @@ export default function ExpenseWidget() {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "#fff",
+    // Sürpriz renkler geleceği için sabit arka planı, border'ı ve eski gri kenarlıkları uçurduk!
     padding: 18,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#e9ecef",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08, // Pastel renklerin altında gölge kendini göstersin
+    shadowRadius: 10,
+    elevation: 3,
     marginTop: 12,
   },
   mainRow: { flexDirection: "row", alignItems: "center", marginBottom: 14 },
   cardEmoji: { fontSize: 36, marginRight: 14 },
   infoColumn: { flex: 1 },
-  cardTitle: { fontSize: 16, fontWeight: "bold", color: "#212529" },
-  cardBody: { fontSize: 14, color: "#495057", marginTop: 2, fontWeight: "600" },
-  budgetText: { color: "#868e96", fontWeight: "normal" },
+  cardTitle: { fontSize: 16, fontWeight: "bold", color: "#1c1e21" }, // Kontrast için bir tık koyulaştı
+  cardBody: { fontSize: 14, color: "#2d3135", marginTop: 2, fontWeight: "700" }, // Kontrast artırıldı
+  budgetText: { color: "#495057", fontWeight: "600" }, // Pastel zeminde gri kaybolmasın diye belirginleştirildi
   percentBadge: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 12 },
   percentText: { fontSize: 13, fontWeight: "bold" },
   progressContainer: {
     width: "100%",
     height: 8,
-    backgroundColor: "#f1f3f5",
+    backgroundColor: "rgba(0,0,0,0.06)", // Beyaz zemin yerine her pastel renge uyum sağlayan %6 transparan siyah zemin
     borderRadius: 4,
     overflow: "hidden",
   },

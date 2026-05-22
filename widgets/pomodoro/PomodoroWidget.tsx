@@ -1,264 +1,220 @@
 // widgets/pomodoro/PomodoroWidget.tsx
-import { Audio } from "expo-av";
-import React, { useEffect, useRef, useState } from "react";
-import {
-    ActivityIndicator,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
-} from "react-native";
+import React, { useEffect, useState } from "react";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { getRandomCardColor } from "../../constants/Colors";
 
-// Firebase bağlantıları
-import { doc, increment, onSnapshot, setDoc } from "firebase/firestore";
-import { auth, db } from "../../firebaseConfig";
+// Ses kütüphanesini içeri aktarıyoruz
+import { Audio } from "expo-av";
 
 export default function PomodoroWidget() {
-  const [loading, setLoading] = useState(true);
-  const [timeLeft, setTimeLeft] = useState(25 * 60); // 25 dakika (saniye cinsinden)
-  const [isRunning, setIsRunning] = useState(false);
-  const [isBreak, setIsBreak] = useState(false); // Çalışma mı mola mı kontrolü
-  const [sound, setSound] = useState<Audio.Sound | null>(null);
-  const [isSoundPlaying, setIsSoundPlaying] = useState(false);
-  const [todayTotalFocus, setTodayTotalFocus] = useState(0); // Bugün toplam odaklanılan dakika
+  const [cardBgColor] = useState<string>(getRandomCardColor());
 
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const userId = auth.currentUser?.uid || "test_user_123";
+  const [secondsLeft, setSecondsLeft] = useState(5); // Test etmek için burayı 5 yapabilirsin!
+  const [isActive, setIsActive] = useState(false);
+  const [isBreak, setIsBreak] = useState(false);
 
-  const getTodayDateString = () => {
-    const today = new Date();
-    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  };
+  // Alarm sesini ve çalma durumunu kontrol eden state'ler
+  const [soundObject, setSoundObject] = useState<Audio.Sound | null>(null);
+  const [isAlarmPlaying, setIsAlarmPlaying] = useState(false);
 
-  const todayStr = getTodayDateString();
-  const docRef = doc(db, "users", userId, "pomodoro_logs", todayStr);
-
-  // 1. BUGÜNKÜ TOPLAM ODAKLANMA SÜRESİNİ FİRESTORE'DAN DİNLEME
-  useEffect(() => {
-    const unsubscribe = onSnapshot(
-      docRef,
-      (docSnap) => {
-        if (docSnap.exists() && docSnap.data()) {
-          setTodayTotalFocus(docSnap.data().totalMinutes || 0);
-        } else {
-          setTodayTotalFocus(0);
-        }
-        setLoading(false);
-      },
-      (error) => {
-        console.error("Pomodoro verisi çekilemedi:", error);
-        setLoading(false);
-      },
-    );
-
-    return () => {
-      unsubscribe();
-      if (timerRef.current) clearInterval(timerRef.current);
-      if (sound) sound.unloadAsync();
-    };
-  }, [userId, todayStr]);
-
-  // 2. SAYAÇ AKIŞI (TICKER)
-  useEffect(() => {
-    if (isRunning) {
-      timerRef.current = setInterval(() => {
-        setTimeLeft((prev) => {
-          if (prev <= 1) {
-            clearInterval(timerRef.current!);
-            handleTimerComplete();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    } else {
-      if (timerRef.current) clearInterval(timerRef.current);
-    }
-
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [isRunning, isBreak]);
-
-  // 3. SÜRE BİTTİĞİNDE TETİKLENEN FONKSİYON
-  const handleTimerComplete = async () => {
-    setIsRunning(false);
-    if (!isBreak) {
-      // 25 dakikalık çalışma bittiyse Firestore'a +25 dakika ekle
-      try {
-        await setDoc(docRef, { totalMinutes: increment(25) }, { merge: true });
-      } catch (e) {
-        console.error("Odaklanma süresi yazılamadı:", e);
+  // Alarm sesini başlatma fonksiyonu
+  const playAlarmSound = async () => {
+    try {
+      // Eğer zaten çalan bir ses varsa önce onu temizleyelim
+      if (soundObject) {
+        await soundObject.unloadAsync();
       }
-      alert(
-        "Harika iş çıkardın bebiş! Şimdi 5 dakikalık hak edilmiş bir mola zamanı. ☕",
-      );
-      setIsBreak(true);
-      setTimeLeft(5 * 60); // 5 dakika mola süresi set et
-    } else {
-      alert(
-        "Mola bitti! Dinlendiysen yeni bir çalışma seansına başlayalım mı? 🚀",
-      );
-      setIsBreak(false);
-      setTimeLeft(25 * 60); // Yeniden 25 dakika
-    }
-  };
 
-  // 4. SES AÇMA / KAPATMA FONKSİYONU (Arka plan yağmur sesi)
-  const toggleSound = async () => {
-    if (isSoundPlaying && sound) {
-      await sound.pauseAsync();
-      setIsSoundPlaying(false);
-    } else if (sound) {
+      const { sound } = await Audio.Sound.createAsync(
+        {
+          uri: "https://actions.google.com/sounds/v1/alarms/digital_watch_alarm_long.ogg",
+        },
+        { isLooping: true }, // Kullanıcı kapatana kadar döngüde çalsın
+      );
+
+      setSoundObject(sound);
+      setIsAlarmPlaying(true);
       await sound.playAsync();
-      setIsSoundPlaying(true);
-    } else {
-      // Eğer ses ilk defa yüklenecekse telif hakkı olmayan online bir yağmur sesi URL'i veriyoruz
-      const { sound: newSound } = await Audio.Sound.createAsync(
-        { uri: "https://assets.mixkit.co/active_storage/sfx/2504/2504-84.wav" }, // Hafif ambiyans sesi
-        { shouldPlay: true, isLooping: true },
-      );
-      setSound(newSound);
-      setIsSoundPlaying(true);
+    } catch (error) {
+      console.error("Alarm sesi çalınırken bir hata oluştu:", error);
     }
   };
 
-  // Süreyi MM:SS formatına çevirme
+  // Alarmı durdurma fonksiyonu
+  const stopAlarmSound = async () => {
+    if (soundObject) {
+      try {
+        await soundObject.stopAsync();
+        await soundObject.unloadAsync();
+      } catch (error) {
+        console.error("Alarm durdurulurken hata:", error);
+      }
+    }
+    setSoundObject(null);
+    setIsAlarmPlaying(false);
+  };
+
+  useEffect(() => {
+    let interval: any = null;
+
+    if (isActive && secondsLeft > 0) {
+      interval = setInterval(() => {
+        setSecondsLeft((prev) => prev - 1);
+      }, 1000);
+    } else if (secondsLeft === 0) {
+      // Süre bitti! Alarmı tetikle
+      playAlarmSound();
+
+      setIsBreak(!isBreak);
+      setSecondsLeft(isBreak ? 1500 : 300);
+      setIsActive(false);
+    }
+
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isActive, secondsLeft, isBreak]);
+
+  // Widget bileşeni ekrandan kaldırılırsa (unmount) sesi arkada açık bırakma, temizle
+  useEffect(() => {
+    return () => {
+      if (soundObject) {
+        soundObject.unloadAsync();
+      }
+    };
+  }, [soundObject]);
+
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   };
 
-  if (loading) {
-    return (
-      <View
-        style={[
-          styles.card,
-          { justifyContent: "center", alignItems: "center", height: 100 },
-        ]}
-      >
-        <ActivityIndicator size="small" color="#e8590c" />
-      </View>
-    );
-  }
+  const toggleTimer = () => {
+    setIsActive(!isActive);
+  };
+
+  const resetTimer = () => {
+    setIsActive(false);
+    setIsBreak(false);
+    setSecondsLeft(1500);
+    stopAlarmSound(); // Sıfırlayınca alarm da sussun
+  };
+
+  const totalDuration = isBreak ? 300 : 1500;
+  const progressPercent = ((totalDuration - secondsLeft) / totalDuration) * 100;
 
   return (
-    <View style={styles.card}>
-      <View style={styles.headerRow}>
-        <Text style={styles.cardEmoji}>{isBreak ? "☕" : "⏳"}</Text>
+    <TouchableOpacity
+      style={[styles.card, { backgroundColor: cardBgColor }]}
+      activeOpacity={0.9}
+    >
+      <View style={styles.mainRow}>
+        <Text style={styles.cardEmoji}>
+          {isAlarmPlaying ? "🚨" : isBreak ? "☕" : "⏱️"}
+        </Text>
         <View style={styles.infoColumn}>
           <Text style={styles.cardTitle}>
-            {isBreak ? "Mola Zamanı" : "Pomodoro / Odaklanma"}
+            {isAlarmPlaying
+              ? "Süre Doldu!"
+              : isBreak
+                ? "Mola Zamanı"
+                : "Odaklanma Süresi"}
           </Text>
-          <Text style={styles.cardBody}>
-            Bugün Toplam:{" "}
-            <Text style={styles.focusMinutes}>{todayTotalFocus} dk</Text>{" "}
-            odaklandın
+          <Text style={styles.timerText}>
+            {isAlarmPlaying ? "Süre dolduuuuu..." : formatTime(secondsLeft)}
           </Text>
         </View>
-        <TouchableOpacity
-          style={[styles.soundBtn, isSoundPlaying && styles.soundBtnActive]}
-          onPress={toggleSound}
-        >
-          <Text style={styles.soundBtnText}>
-            {isSoundPlaying ? "🔊 Yağmur" : "🔇 Sessiz"}
-          </Text>
-        </TouchableOpacity>
-      </View>
 
-      <View style={styles.timerContainer}>
-        <Text style={styles.timerText}>{formatTime(timeLeft)}</Text>
-
-        <View style={styles.controlRow}>
-          <TouchableOpacity
-            style={[
-              styles.actionBtn,
-              isRunning ? styles.btnPause : styles.btnStart,
-            ]}
-            onPress={() => setIsRunning(!isRunning)}
-          >
-            <Text style={styles.actionBtnText}>
-              {isRunning ? "Durdur" : "Başlat"}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.resetBtn}
-            onPress={() => {
-              setIsRunning(false);
-              setIsBreak(false);
-              setTimeLeft(25 * 60);
-            }}
-          >
-            <Text style={styles.resetBtnText}>Sıfırla</Text>
-          </TouchableOpacity>
+        {/* Kontroller Kısmı */}
+        <View style={styles.controlsRow}>
+          {isAlarmPlaying ? (
+            // Alarm çalıyorsa sadece kocaman bir "Alarmı Kapat" butonu çıksın
+            <TouchableOpacity
+              style={[styles.actionButton, styles.alarmStopButton]}
+              onPress={stopAlarmSound}
+            >
+              <Text style={styles.alarmStopButtonText}>🔔 Alarmı Kapat</Text>
+            </TouchableOpacity>
+          ) : (
+            // Normal durumda Başlat/Durdur ve Sıfırla butonları
+            <>
+              <TouchableOpacity
+                style={styles.actionButton}
+                onPress={toggleTimer}
+              >
+                <Text style={styles.actionButtonText}>
+                  {isActive ? "Durdur" : "Başlat"}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.actionButton, styles.resetButton]}
+                onPress={resetTimer}
+              >
+                <Text style={styles.resetButtonText}>Sıfırla</Text>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
       </View>
-    </View>
+
+      <View style={styles.progressContainer}>
+        <View style={[styles.progressBar, { width: `${progressPercent}%` }]} />
+      </View>
+    </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "#fff",
     padding: 18,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#e9ecef",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
     marginTop: 12,
   },
-  headerRow: { flexDirection: "row", alignItems: "center", marginBottom: 16 },
+  mainRow: { flexDirection: "row", alignItems: "center", marginBottom: 14 },
   cardEmoji: { fontSize: 36, marginRight: 14 },
   infoColumn: { flex: 1 },
-  cardTitle: { fontSize: 16, fontWeight: "bold", color: "#212529" },
-  cardBody: { fontSize: 12, color: "#868e96", marginTop: 2 },
-  focusMinutes: { color: "#e8590c", fontWeight: "bold" },
-  soundBtn: {
-    backgroundColor: "#f1f3f5",
+  cardTitle: { fontSize: 16, fontWeight: "bold", color: "#1c1e21" },
+  timerText: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#2d3135",
+    marginTop: 2,
+  },
+  controlsRow: { flexDirection: "row", gap: 8, alignItems: "center" },
+  actionButton: {
+    backgroundColor: "rgba(255, 255, 255, 0.5)",
     paddingVertical: 6,
     paddingHorizontal: 12,
-    borderRadius: 20,
-  },
-  soundBtnActive: { backgroundColor: "#fff4e6" },
-  soundBtnText: { fontSize: 11, fontWeight: "bold", color: "#e8590c" },
-  timerContainer: {
-    alignItems: "center",
-    backgroundColor: "#f8f9fa",
-    borderRadius: 16,
-    padding: 16,
-  },
-  timerText: {
-    fontSize: 40,
-    fontWeight: "bold",
-    color: "#212529",
-    letterSpacing: 2,
-    fontFamily: "Platform-Specific-Monospace",
-  },
-  controlRow: { flexDirection: "row", marginTop: 14, gap: 10 },
-  actionBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 24,
     borderRadius: 12,
-    alignItems: "center",
-    minWidth: 100,
-  },
-  btnStart: { backgroundColor: "#e8590c" },
-  btnPause: { backgroundColor: "#868e96" },
-  actionBtnText: { color: "#fff", fontWeight: "bold", fontSize: 14 },
-  resetBtn: {
-    backgroundColor: "#fff",
     borderWidth: 1,
-    borderColor: "#ced4da",
-    paddingVertical: 8,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    alignItems: "center",
+    borderColor: "rgba(255, 255, 255, 0.2)",
   },
-  resetBtnText: { color: "#495057", fontWeight: "600", fontSize: 14 },
+  actionButtonText: { fontSize: 13, fontWeight: "700", color: "#1c1e21" },
+  resetButton: { backgroundColor: "transparent", borderColor: "transparent" },
+  resetButtonText: { fontSize: 13, fontWeight: "600", color: "#5c636a" },
+  alarmStopButton: {
+    backgroundColor: "#e63946", // Dikkat çekici tatlı bir kırmızı alarm kapatma butonu
+    borderColor: "#e63946",
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+  },
+  alarmStopButtonText: {
+    color: "#fff",
+    fontWeight: "bold",
+    fontSize: 13,
+  },
+  progressContainer: {
+    width: "100%",
+    height: 6,
+    backgroundColor: "rgba(255, 255, 255, 0.4)",
+    borderRadius: 3,
+    overflow: "hidden",
+  },
+  progressBar: { height: "100%", backgroundColor: "#2d3135", borderRadius: 3 },
 });

@@ -1,13 +1,16 @@
 // widgets/mood/MoodWidget.tsx
 import React, { useEffect, useState } from "react";
 import {
-    ActivityIndicator,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import MoodModal from "./MoodModal";
+
+// 1. ADIM: Dinamik renk fonksiyonunu içeri aktarıyoruz
+import { getRandomCardColor } from "../../constants/Colors";
 
 // Firebase bağlantıları
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
@@ -18,6 +21,9 @@ export default function MoodWidget() {
   const [loading, setLoading] = useState(true);
   const [mood, setMood] = useState("❓");
   const [sleep, setSleep] = useState(0);
+
+  // 2. ADIM: Kart ilk render olduğunda paletten rastgele bir rengi hafızaya alıyoruz
+  const [cardBgColor] = useState<string>(getRandomCardColor());
 
   const userId = auth.currentUser?.uid || "test_user_123";
 
@@ -84,7 +90,12 @@ export default function MoodWidget() {
       <View
         style={[
           styles.card,
-          { justifyContent: "center", alignItems: "center", height: 100 },
+          {
+            justifyContent: "center",
+            alignItems: "center",
+            height: 100,
+            backgroundColor: cardBgColor,
+          },
         ]}
       >
         <ActivityIndicator size="small" color="#7048e8" />
@@ -95,7 +106,8 @@ export default function MoodWidget() {
   return (
     <View>
       <TouchableOpacity
-        style={styles.card}
+        // 3. ADIM: Hafızadaki pastel rengimizi inline style olarak karta bağlıyoruz
+        style={[styles.card, { backgroundColor: cardBgColor }]}
         onPress={() => setModalVisible(true)}
         activeOpacity={0.8}
       >
@@ -126,28 +138,28 @@ export default function MoodWidget() {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "#fff",
+    // Sabit arka plan rengini ve sert kenarlıkları temizledik
     padding: 18,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#e9ecef",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
     marginTop: 12,
   },
   mainRow: { flexDirection: "row", alignItems: "center" },
   cardEmoji: { fontSize: 36, marginRight: 14 },
   infoColumn: { flex: 1 },
-  cardTitle: { fontSize: 16, fontWeight: "bold", color: "#212529" },
-  cardBody: { fontSize: 13, color: "#495057", marginTop: 4, fontWeight: "500" },
+  cardTitle: { fontSize: 16, fontWeight: "bold", color: "#1c1e21" }, // Kontrast dengelendi
+  cardBody: { fontSize: 13, color: "#2d3135", marginTop: 4, fontWeight: "600" }, // Okunabilirlik artırıldı
   sleepBadge: {
-    backgroundColor: "#f3f0ff",
+    backgroundColor: "rgba(255, 255, 255, 0.45)", // Her pastel renkle harika kaynaşan buzlu cam efekti
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.2)",
   },
-  sleepText: { fontSize: 12, fontWeight: "bold", color: "#7048e8" },
+  sleepText: { fontSize: 12, fontWeight: "bold", color: "#4f2dc2" }, // Pastel üzerinde daha tatlı duran derin bir mor tonu
 });

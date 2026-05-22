@@ -9,6 +9,9 @@ import {
 } from "react-native";
 import RoutinesModal, { RoutineItem } from "./RoutinesModal";
 
+// 1. ADIM: Güvenli dinamik renk fonksiyonumuzu içeri aktarıyoruz
+import { getRandomCardColor } from "../../constants/Colors";
+
 // Firebase gereksinimleri
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { auth, db } from "../../firebaseConfig";
@@ -18,7 +21,9 @@ export default function RoutinesWidget() {
   const [routines, setRoutines] = useState<RoutineItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Günlük takipleri ayırmak için bugünün tarihini alıyoruz
+  // 2. ADIM: Kart ilk render olduğunda paletten rastgele bir rengi hafızaya alıyoruz
+  const [cardBgColor] = useState<string>(getRandomCardColor());
+
   const getTodayDateString = () => {
     const today = new Date();
     const year = today.getFullYear();
@@ -30,10 +35,9 @@ export default function RoutinesWidget() {
   const userId = auth.currentUser?.uid || "test_user_123";
   const todayStr = getTodayDateString();
 
-  // Firestore Yolumuz: users / [userId] / routine_logs / [YYYY-MM-DD]
   const docRef = doc(db, "users", userId, "routine_logs", todayStr);
 
-  // 1. VERİLERİ BULUTTAN CANLI DİNLEME (Realtime Listener)
+  // VERİLERİ BULUTTAN CANLI DİNLEME (Realtime Listener)
   useEffect(() => {
     setLoading(true);
 
@@ -43,7 +47,6 @@ export default function RoutinesWidget() {
         if (docSnap.exists() && docSnap.data().items) {
           setRoutines(docSnap.data().items);
         } else {
-          // Eğer bugün veri tabanında henüz hiç rutin kaydı yoksa, varsayılan bir başlangıç listesi verelim
           const defaultRoutines: RoutineItem[] = [
             { id: "1", text: "Sabah Vitaminleri", completed: false },
             { id: "2", text: "30 Dk Yürüyüş", completed: false },
@@ -51,7 +54,6 @@ export default function RoutinesWidget() {
           ];
           setRoutines(defaultRoutines);
 
-          // Bu varsayılan listeyi hemen Firestore'a da yazalım ki bulutta da başlasın
           setDoc(docRef, { items: defaultRoutines }, { merge: true });
         }
         setLoading(false);
@@ -65,21 +67,20 @@ export default function RoutinesWidget() {
     return () => unsubscribe();
   }, [userId, todayStr]);
 
-  // 2. RUTİN DURUMUNU DEĞİŞTİRME (Check / Uncheck)
+  // RUTİN DURUMUNU DEĞİŞTİRME (Check / Uncheck)
   const handleToggleRoutine = async (id: string) => {
     const updatedRoutines = routines.map((item) =>
       item.id === id ? { ...item, completed: !item.completed } : item,
     );
 
     try {
-      // Buluttaki listeyi tamamen güncel haliyle eziyoruz
       await setDoc(docRef, { items: updatedRoutines }, { merge: true });
     } catch (error) {
       console.error("Rutin durumu güncellenirken hata:", error);
     }
   };
 
-  // 3. YENİ RUTİN EKLEME
+  // YENİ RUTİN EKLEME
   const handleAddRoutine = async (text: string) => {
     const newRoutine: RoutineItem = {
       id: Date.now().toString(),
@@ -106,11 +107,23 @@ export default function RoutinesWidget() {
       <View
         style={[
           styles.card,
-          { justifyContent: "center", alignItems: "center", height: 100 },
+          {
+            justifyContent: "center",
+            alignItems: "center",
+            height: 100,
+            backgroundColor: cardBgColor,
+          },
         ]}
       >
-        <ActivityIndicator size="small" color="#40c057" />
-        <Text style={{ marginTop: 8, color: "#666", fontSize: 12 }}>
+        <ActivityIndicator size="small" color="#2b8a3e" />
+        <Text
+          style={{
+            marginTop: 8,
+            color: "#2d3135",
+            fontSize: 12,
+            fontWeight: "500",
+          }}
+        >
           Rutinler yükleniyor...
         </Text>
       </View>
@@ -120,7 +133,8 @@ export default function RoutinesWidget() {
   return (
     <View>
       <TouchableOpacity
-        style={styles.card}
+        // 3. ADIM: Hafızadaki o tatlı rengimizi inline style olarak bağlıyoruz
+        style={[styles.card, { backgroundColor: cardBgColor }]}
         onPress={() => setModalVisible(true)}
         activeOpacity={0.8}
       >
@@ -161,35 +175,40 @@ export default function RoutinesWidget() {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "#fff",
+    // Sabit arka planı ve eski sert çerçeveleri temizledik
     padding: 18,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#e9ecef",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
+    marginTop: 12,
   },
   mainRow: { flexDirection: "row", alignItems: "center", marginBottom: 14 },
   cardEmoji: { fontSize: 36, marginRight: 14 },
   infoColumn: { flex: 1 },
-  cardTitle: { fontSize: 16, fontWeight: "bold", color: "#212529" },
-  cardBody: { fontSize: 14, color: "#495057", marginTop: 2, fontWeight: "600" },
+  cardTitle: { fontSize: 16, fontWeight: "bold", color: "#1c1e21" }, // Kontrast iyileştirildi
+  cardBody: { fontSize: 14, color: "#2d3135", marginTop: 2, fontWeight: "600" },
   percentBadge: {
-    backgroundColor: "#ebfbee",
+    backgroundColor: "rgba(255, 255, 255, 0.45)", // Yumuşacık buzlu cam efekti
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.2)",
   },
   percentText: { fontSize: 13, fontWeight: "bold", color: "#2b8a3e" },
   progressContainer: {
     width: "100%",
     height: 8,
-    backgroundColor: "#f1f3f5",
+    backgroundColor: "rgba(255, 255, 255, 0.4)", // Arka plana harika uyum sağlayan yarı saydam kanal
     borderRadius: 4,
     overflow: "hidden",
   },
-  progressBar: { height: "100%", backgroundColor: "#40c057", borderRadius: 4 },
+  progressBar: {
+    height: "100%",
+    backgroundColor: "#2b8a3e", // Pastel üstünde net görünen canlı bir yeşil tonu
+    borderRadius: 4,
+  },
 });
