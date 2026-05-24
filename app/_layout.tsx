@@ -24,17 +24,30 @@ export default function RootLayout() {
     if (isLoading) return;
 
     const inAuthGroup = segments[0] === "(auth)";
+    const inTabsGroup = segments[0] === "(tabs)"; // 🌟 YENİ: Tabs içinde miyiz kontrolü
 
     if (!isLoggedIn && !inAuthGroup) {
+      // Giriş yapmadıysa ve auth sayfalarında değilse login'e zorla
       router.replace("/(auth)/login");
     } else if (isLoggedIn && inAuthGroup) {
+      // Giriş yaptıysa ve hala login sayfalarındaysa sekmelere uçur
+      router.replace("/(tabs)");
+    } else if (isLoggedIn && !inTabsGroup && !inAuthGroup) {
+      // 🌟 YENİ: Giriş yaptıysa ve uygulama yeni açıldığı için boşluktaysa direkt sekmelere yönlendir
       router.replace("/(tabs)");
     }
   }, [isLoggedIn, segments, isLoading]);
 
   if (isLoading) {
     return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+      <View
+        style={{
+          flex: 1,
+          justifyContent: "center",
+          alignItems: "center",
+          backgroundColor: "#f8f9fa",
+        }}
+      >
         <ActivityIndicator size="large" color="#007aff" />
       </View>
     );

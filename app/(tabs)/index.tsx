@@ -1,4 +1,6 @@
 // app/(tabs)/index.tsx
+import CalendarWidget from "@/widgets/calendar/CalendarWidget";
+import StopwatchWidget from "@/widgets/stopwatch/StopwatchWidget";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -20,7 +22,7 @@ export default function HomeScreen() {
     "routines",
   ]);
 
-  // Sayfa her odaklandığında hafızadan güncel seçilen widget'ları çekelim
+  // Sayfa ilk yüklendiğinde hafızadan güncel seçilen widget'ları çekelim
   useEffect(() => {
     const loadWidgets = async () => {
       const savedWidgets = await AsyncStorage.getItem("user_widgets");
@@ -29,20 +31,21 @@ export default function HomeScreen() {
       }
     };
     loadWidgets();
-  }, [activeWidgets]); // Değişimleri takip etmek için
+  }, []); // Sonsuz döngüyü engellemek için bağımlılık dizisini boş bıraktık
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.contentContainer}
+      showsVerticalScrollIndicator={false}
     >
+      {/* Üst Başlık ve Düzenle Butonu */}
       <View style={styles.headerRow}>
         <View>
           <Text style={styles.greeting}>Merhaba 👋</Text>
           <Text style={styles.subtitle}>Bugün kendine nasıl bakıyorsun?</Text>
         </View>
 
-        {/* Seni widget ekleme sayfasına uçuracak buton */}
         <TouchableOpacity
           style={styles.manageButton}
           onPress={() => router.push("/widget-selection")}
@@ -51,7 +54,13 @@ export default function HomeScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Aktif widget'ların listelendiği alan */}
+      {/* 🌟 YENİ: En Üst Sıra - Sabit Takvim ve Kronometre Yan Yana */}
+      <View style={styles.fixedTopRow}>
+        <CalendarWidget />
+        <StopwatchWidget />
+      </View>
+
+      {/* Aktif dinamik widget'ların listelendiği alan */}
       <View style={styles.widgetList}>
         {activeWidgets.map((id) => (
           <WidgetController key={id} widgetId={id} />
@@ -72,7 +81,16 @@ const styles = StyleSheet.create({
   },
   greeting: { fontSize: 28, fontWeight: "bold", color: "#1a1a1a" },
   subtitle: { fontSize: 14, color: "#666", marginTop: 4 },
-  widgetList: { marginTop: 8 },
+
+  // 🌟 YENİ: Takvim ve Kronometreyi yan yana eşitleyen flex düzeni
+  fixedTopRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginBottom: 16,
+    width: "100%",
+  },
+
+  widgetList: { marginTop: 0 }, // Üst sırayla mesafeyi bozmamak için sıfırladık
   manageButton: {
     backgroundColor: "#007aff",
     paddingVertical: 8,
